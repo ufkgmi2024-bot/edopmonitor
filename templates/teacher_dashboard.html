@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Окутуучу панели</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+    <style>
+        body {
+            background: #f0f2f5;
+        }
+        .sidebar {
+            min-height: 100vh;
+            background: #2d3436;
+            color: white;
+            padding: 20px;
+        }
+        .sidebar a {
+            color: #ddd;
+            text-decoration: none;
+            display: block;
+            padding: 12px 15px;
+            border-radius: 10px;
+            transition: all 0.3s;
+        }
+        .sidebar a:hover {
+            background: #4a55a2;
+            color: white;
+        }
+        .sidebar a.active {
+            background: #667eea;
+            color: white;
+        }
+        .main-content {
+            padding: 30px;
+        }
+        .card {
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            border: none;
+            margin-bottom: 25px;
+        }
+        .card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 15px 20px;
+            font-weight: 600;
+        }
+        #video {
+            width: 100%;
+            max-width: 640px;
+            border-radius: 10px;
+            margin: 0 auto;
+            display: block;
+        }
+        #canvas {
+            display: none;
+        }
+        .photo-preview {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .btn-capture {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 30px;
+            font-weight: 600;
+            transition: transform 0.3s;
+        }
+        .btn-capture:hover {
+            transform: scale(1.05);
+            color: white;
+        }
+        .btn-capture:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .topic-select {
+            max-width: 400px;
+            margin: 0 auto;
+        }
+        .attendance-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 15px;
+        }
+        .attendance-item {
+            text-align: center;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+        .attendance-item img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+        .attendance-item .date {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+        .camera-container {
+            position: relative;
+            max-width: 640px;
+            margin: 0 auto;
+        }
+        .camera-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border: 3px solid #667eea;
+            border-radius: 10px;
+            pointer-events: none;
+        }
+        .status-badge {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+        }
+        .status-success {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status-error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .flash-message {
+            animation: fadeIn 0.5s;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-3 col-lg-2 sidebar">
+                <h4 class="text-center mb-4">📸 Teacher</h4>
+                <hr>
+                <a href="#" class="active" onclick="showSection('dashboard')">
+                    <i class="bi bi-speedometer2"></i> Башкы бет
+                </a>
+                <a href="#" onclick="showSection('capture')">
+                    <i class="bi bi-camera"></i> Сүрөткө тартуу
+                </a>
+                <a href="#" onclick="showSection('history')">
+                    <i class="bi bi-clock-history"></i> Тарых
+                </a>
+                <hr>
+                <a href="/logout" style="color: #ff6b6b;">
+                    <i class="bi bi-box-arrow-right"></i> Чыгуу
+                </a>
+            </div>
+            
+            <!-- Main Content -->
+            <div class="col-md-9 col-lg-10 main-content">
+                <h2 class="mb-4">👋 Салам, {{ session.username }}!</h2>
+                
+                <!-- Flash Messages -->
+                <div id="flash-messages"></div>
+                
+                <!-- Dashboard Section -->
+                <div id="section-dashboard">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header">
+                                    <i class="bi bi-building"></i> Менин кафедрам
+                                </div>
+                                <div class="card-body">
+                                    <h4>{{ department_name or 'Кафедра дайындалган жок' }}</h4>
+                                    <p class="text-muted">Темалардын саны: {{ topics|length }}</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header">
+                                    <i class="bi bi-info-circle"></i> Нускама
+                                </div>
+                                <div class="card-body">
+                                    <ol>
+                                        <li>Сол жактан "Сүрөткө тартуу" бөлүмүн ачыңыз</li>
+                                        <li>Теманы тандаңыз</li>
+                                        <li>Камераны ачып, сүрөткө тартыңыз</li>
+                                        <li>Сүрөт автоматтык түрдө сакталат</li>
+                                    </ol>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% if topics %}
+                    <div class="card">
+                        <div class="card-header">
+                            <i class="bi bi-book"></i> Менин темаларым
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Тема</th>
+                                            <th>Башталышы</th>
+                                            <th>Бүтүшү</th>
+                                            <th>Статус</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for topic in topics %}
+                                        <tr>
+                                            <td><strong>{{ topic.name }}</strong></td>
+                                            <td>{{ topic.start_date }}</td>
+                                            <td>{{ topic.end_date }}</td>
+                                            <td>
+                                                {% set now = (now) if now else '' %}
+                                                {% if topic.start_date <= now <= topic.end_date %}
+                                                    <span class="badge bg-success">Активдүү</span>
+                                                {% elif now < topic.start_date %}
+                                                    <span class="badge bg-warning">Күтүүдө</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary">Бүткөн</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i> Сизге дайындалган темалар жок. Администраторго кайрылыңыз.
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <!-- Capture Section -->
+                <div id="section-capture" style="display:none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <i class="bi bi-camera"></i> Сүрөткө тартуу
+                        </div>
+                        <div class="card-body">
+                            <!-- Тема тандоо -->
+                            <div class="row mb-3">
+                                <div class="col-md-6 mx-auto">
+                                    <label class="form-label fw-bold">Теманы тандаңыз:</label>
+                                    <select id="topic-select" class="form-select" onchange="onTopicChange()">
+                                        <option value="">-- Тема тандаңыз --</option>
+                                        {% for topic in topics %}
+                                        <option value="{{ topic.id }}" 
+                                                data-start="{{ topic.start_date }}" 
+                                                data-end="{{ topic.end_date }}">
+                                            {{ topic.name }} ({{ topic.start_date }} - {{ topic.end_date }})
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <!-- Камера -->
+                            <div class="camera-container">
+                                <video id="video" autoplay playsinline></video>
+                                <div class="camera-overlay"></div>
+                            </div>
+                            
+                            <div class="text-center mt-3">
+                                <button id="capture-btn" class="btn btn-capture" onclick="capturePhoto()" disabled>
+                                    <i class="bi bi-camera"></i> Сүрөткө тартуу
+                                </button>
+                                <button id="start-camera-btn" class="btn btn-outline-primary" onclick="startCamera()">
+                                    <i class="bi bi-play-circle"></i> Камераны күйгүзүү
+                                </button>
+                                <button id="stop-camera-btn" class="btn btn-outline-danger" onclick="stopCamera()" style="display:none;">
+                                    <i class="bi bi-stop-circle"></i> Камераны өчүрүү
+                                </button>
+                            </div>
+                            
+                            <canvas id="canvas"></canvas>
+                            
+                            <!-- Статус -->
+                            <div id="status-message" class="mt-3 text-center"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- History Section -->
+                <div id="section-history" style="display:none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <i class="bi bi-clock-history"></i> Менин катышуу тарыхым
+                        </div>
+                        <div class="card-body">
+                            <div id="history-container">
+                                <p class="text-muted text-center">Тема тандап, катышууларды көрүңүз</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let stream = null;
+        let currentTopicId = null;
+        
+        function showSection(section) {
+            document.querySelectorAll('[id^="section-"]').forEach(el => {
+                el.style.display = 'none';
+            });
+            document.getElementById('section-' + section).style.display = 'block';
+            
+            document.querySelectorAll('.sidebar a').forEach(el => {
+                el.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            if (section === 'history') {
+                loadHistory();
+            }
+        }
+        
+        function startCamera() {
+            const video = document.getElementById('video');
+            
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        facingMode: 'user',
+                        width: { ideal: 640 },
+                        height: { ideal: 480 }
+                    } 
+                })
+                .then(function(mediaStream) {
+                    stream = mediaStream;
+                    video.srcObject = stream;
+                    video.play();
+                    
+                    document.getElementById('start-camera-btn').style.display = 'none';
+                    document.getElementById('stop-camera-btn').style.display = 'inline-block';
+                    
+                    // Камера иштеп жатканда гана сүрөткө тартууга уруксат
+                    const topicSelect = document.getElementById('topic-select');
+                    if (topicSelect.value) {
+                        document.getElementById('capture-btn').disabled = false;
+                    }
+                    
+                    showStatus('Камера иштеп жатат', 'success');
+                })
+                .catch(function(err) {
+                    showStatus('Камераны ачуу мүмкүн болбой калды: ' + err.message, 'error');
+                });
+            } else {
+                showStatus('Бул браузер камераны колдобойт', 'error');
+            }
+        }
+        
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+                document.getElementById('video').srcObject = null;
+                document.getElementById('start-camera-btn').style.display = 'inline-block';
+                document.getElementById('stop-camera-btn').style.display = 'none';
+                document.getElementById('capture-btn').disabled = true;
+                showStatus('Камера өчүрүлдү', 'info');
+            }
+        }
+        
+        function onTopicChange() {
+            const select = document.getElementById('topic-select');
+            const topicId = select.value;
+            currentTopicId = topicId;
+            
+            const captureBtn = document.getElementById('capture-btn');
+            
+            if (topicId && stream) {
+                // Теманы текшерүү - активдүү мезгилдеби
+                const selectedOption = select.options[select.selectedIndex];
+                const startDate = selectedOption.dataset.start;
+                const endDate = selectedOption.dataset.end;
+                const today = new Date().toISOString().split('T')[0];
+                
+                if (today >= startDate && today <= endDate) {
+                    captureBtn.disabled = false;
+                    showStatus('Сүрөткө тартууга даяр', 'success');
+                    
+                    // Тарыхты жүктөө
+                    loadHistoryForTopic(topicId);
+                } else {
+                    captureBtn.disabled = true;
+                    showStatus('Бул тема активдүү эмес! (Башталышы: ' + startDate + ', Бүтүшү: ' + endDate + ')', 'error');
+                }
+            } else if (!topicId) {
+                captureBtn.disabled = true;
+                document.getElementById('history-container').innerHTML = '<p class="text-muted text-center">Тема тандаңыз</p>';
+            } else if (!stream) {
+                captureBtn.disabled = true;
+                showStatus('Алгач камераны күйгүзүңүз!', 'warning');
+            }
+        }
+        
+        function capturePhoto() {
+            if (!currentTopicId) {
+                showStatus('Тема тандаңыз!', 'error');
+                return;
+            }
+            
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            const context = canvas.getContext('2d');
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            // Base64 кодуна айландыруу
+            const imageData = canvas.toDataURL('image/jpeg', 0.85);
+            
+            // Серверге жөнөтүү
+            fetch('/teacher/capture', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    image: imageData,
+                    topic_id: currentTopicId
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showStatus('✅ Сүрөт ийгиликтүү сакталды!', 'success');
+                    // Тарыхты жаңыртуу
+                    loadHistoryForTopic(currentTopicId);
+                } else {
+                    showStatus('❌ Ката: ' + data.error, 'error');
+                }
+            })
+            .catch(error => {
+                showStatus('❌ Ката: ' + error.message, 'error');
+            });
+        }
+        
+        function loadHistory() {
+            const select = document.getElementById('topic-select');
+            if (select.value) {
+                loadHistoryForTopic(select.value);
+            } else {
+                document.getElementById('history-container').innerHTML = '<p class="text-muted text-center">Тема тандаңыз</p>';
+            }
+        }
+        
+        function loadHistoryForTopic(topicId) {
+            fetch('/teacher/get_attendance/' + topicId)
+            .then(response => response.json())
+            .then(data => {
+                const container = document.getElementById('history-container');
+                
+                if (data.length === 0) {
+                    container.innerHTML = '<p class="text-muted text-center">Бул тема боюнча сүрөттөр жок</p>';
+                    return;
+                }
+                
+                let html = '<div class="attendance-grid">';
+                data.forEach(record => {
+                    html += `
+                        <div class="attendance-item">
+                            <img src="${record.photo_path}" onclick="window.open('${record.photo_path}', '_blank')">
+                            <div class="date">${record.date} ${record.time}</div>
+                            <small class="text-muted">${record.teacher}</small>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+                container.innerHTML = html;
+            })
+            .catch(error => {
+                document.getElementById('history-container').innerHTML = 
+                    '<p class="text-danger text-center">Жүктөөдө ката: ' + error.message + '</p>';
+            });
+        }
+        
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status-message');
+            const colors = {
+                success: 'text-success',
+                error: 'text-danger',
+                warning: 'text-warning',
+                info: 'text-info'
+            };
+            statusDiv.innerHTML = `<p class="${colors[type] || 'text-dark'}">${message}</p>`;
+        }
+        
+        // Автоматтык түрдө камераны күйгүзүү
+        window.onload = function() {
+            // Браузер уруксат берсе, камераны күйгүзүү
+            setTimeout(startCamera, 500);
+        };
+        
+        // Бет жабылганда камераны өчүрүү
+        window.onbeforeunload = function() {
+            stopCamera();
+        };
+    </script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

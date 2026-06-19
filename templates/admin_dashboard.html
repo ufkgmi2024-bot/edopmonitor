@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Админ панели</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+    <style>
+        .sidebar {
+            min-height: 100vh;
+            background: #2d3436;
+            color: white;
+            padding: 20px;
+        }
+        .sidebar a {
+            color: #ddd;
+            text-decoration: none;
+            display: block;
+            padding: 12px 15px;
+            border-radius: 10px;
+            transition: all 0.3s;
+        }
+        .sidebar a:hover {
+            background: #4a55a2;
+            color: white;
+        }
+        .sidebar a.active {
+            background: #667eea;
+            color: white;
+        }
+        .main-content {
+            padding: 30px;
+            background: #f8f9fa;
+            min-height: 100vh;
+        }
+        .card {
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            border: none;
+            margin-bottom: 25px;
+        }
+        .card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 15px 20px;
+            font-weight: 600;
+        }
+        .badge-role {
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+        .badge-admin {
+            background: #dc3545;
+            color: white;
+        }
+        .badge-teacher {
+            background: #28a745;
+            color: white;
+        }
+        .photo-preview {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+        .photo-preview:hover {
+            transform: scale(1.1);
+        }
+        .nav-tabs .nav-link {
+            color: #333;
+            font-weight: 500;
+        }
+        .nav-tabs .nav-link.active {
+            color: #667eea;
+            font-weight: 600;
+        }
+        .btn-action {
+            border-radius: 10px;
+            padding: 8px 16px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+        .stat-card .number {
+            font-size: 32px;
+            font-weight: 700;
+            color: #667eea;
+        }
+        .stat-card .label {
+            color: #666;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-3 col-lg-2 sidebar">
+                <h4 class="text-center mb-4">📸 Admin</h4>
+                <hr>
+                <a href="#" class="active" onclick="showSection('dashboard')">
+                    <i class="bi bi-speedometer2"></i> Башкы бет
+                </a>
+                <a href="#" onclick="showSection('departments')">
+                    <i class="bi bi-building"></i> Кафедралар
+                </a>
+                <a href="#" onclick="showSection('teachers')">
+                    <i class="bi bi-person-badge"></i> Окутуучулар
+                </a>
+                <a href="#" onclick="showSection('topics')">
+                    <i class="bi bi-book"></i> Темалар
+                </a>
+                <a href="#" onclick="showSection('attendance')">
+                    <i class="bi bi-camera"></i> Катышуу
+                </a>
+                <hr>
+                <a href="/logout" style="color: #ff6b6b;">
+                    <i class="bi bi-box-arrow-right"></i> Чыгуу
+                </a>
+            </div>
+            
+            <!-- Main Content -->
+            <div class="col-md-9 col-lg-10 main-content">
+                <h2 class="mb-4">👋 Салам, {{ session.username }}!</h2>
+                
+                <!-- Dashboard Section -->
+                <div id="section-dashboard">
+                    <div class="row mb-4">
+                        <div class="col-md-3">
+                            <div class="stat-card">
+                                <div class="number">{{ departments|length }}</div>
+                                <div class="label">Кафедралар</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stat-card">
+                                <div class="number">{{ topics|length }}</div>
+                                <div class="label">Темалар</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stat-card">
+                                <div class="number">{{ attendance|length }}</div>
+                                <div class="label">Сүрөттөр</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stat-card">
+                                <div class="number">{{ users|selectattr('role', 'equalto', 'teacher')|list|length }}</div>
+                                <div class="label">Окутуучулар</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <i class="bi bi-clock-history"></i> Акыркы катышуулар
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>#</th>
+                                            <th>Тема</th>
+                                            <th>Дата</th>
+                                            <th>Убакыт</th>
+                                            <th>Окутуучу</th>
+                                            <th>Сүрөт</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for record in attendance[-10:]|reverse %}
+                                        <tr>
+                                            <td>{{ record.id }}</td>
+                                            <td>{{ record.topic_name }}</td>
+                                            <td>{{ record.date }}</td>
+                                            <td>{{ record.time }}</td>
+                                            <td>{{ record.teacher }}</td>
+                                            <td>
+                                                <img src="{{ record.photo_path }}" class="photo-preview" onclick="window.open('{{ record.photo_path }}', '_blank')">
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Departments Section -->
+                <div id="section-departments" style="display:none;">
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span><i class="bi bi-building"></i> Кафедраларды башкаруу</span>
+                            <button class="btn btn-light btn-sm" onclick="showAddDepartment()">
+                                <i class="bi bi-plus-circle"></i> Жаңы кафедра
+                            </button>
+                        </div>
+                        <div class="card-body">
+                            <div id="add-department-form" style="display:none;" class="mb-3">
+                                <div class="input-group">
+                                    <input type="text" id="dept-name" class="form-control" placeholder="Кафедранын аты">
+                                    <button class="btn btn-primary" onclick="addDepartment()">Кошуу</button>
+                                    <button class="btn btn-secondary" onclick="document.getElementById('add-department-form').style.display='none'">Жабуу</button>
+                                </div>
+                            </div>
+                            
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Кафедранын аты</th>
+                                            <th>Түзүлгөн дата</th>
+                                            <th>Аракеттер</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for dept in departments %}
+                                        <tr>
+                                            <td>{{ dept.id }}</td>
+                                            <td><strong>{{ dept.name }}</strong></td>
+                                            <td>{{ dept.created_at[:10] }}</td>
+                                            <td>
+                                                <button class="btn btn-danger btn-sm" onclick="deleteDepartment({{ dept.id }})">
+                                                    <i class="bi bi-trash"></i> Өчүрүү
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Teachers Section -->
+                <div id="section-teachers" style="display:none;">
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span><i class="bi bi-person-badge"></i> Окутуучуларды башкаруу</span>
+                            <button class="btn btn-light btn-sm" onclick="showAddTeacher()">
+                                <i class="bi bi-plus-circle"></i> Жаңы окутуучу
+                            </button>
+                        </div>
+                        <div class="card-body">
+                            <div id="add-teacher-form" style="display:none;" class="mb-3 p-3 border rounded">
+                                <h6>Жаңы окутуучу кошуу</h6>
+                                <div class="row g-2">
+                                    <div class="col-md-3">
+                                        <input type="text" id="teacher-username" class="form-control" placeholder="Логин">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <input type="password" id="teacher-password" class="form-control" placeholder="Пароль">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <select id="teacher-dept" class="form-control">
+                                            <option value="">Кафедра тандаңыз</option>
+                                            {% for dept in departments %}
+                                            <option value="{{ dept.id }}">{{ dept.name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <button class="btn btn-primary" onclick="addTeacher()">Кошуу</button>
+                                        <button class="btn btn-secondary" onclick="document.getElementById('add-teacher-form').style.display='none'">Жабуу</button>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Логин</th>
+                                            <th>Ролу</th>
+                                            <th>Кафедрасы</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for user in users %}
+                                        {% if user.role == 'teacher' %}
+                                        <tr>
+                                            <td>{{ user.id }}</td>
+                                            <td>{{ user.username }}</td>
+                                            <td>
+                                                <span class="badge-role badge-teacher">Окутуучу</span>
+                                            </td>
+                                            <td>
+                                                {% for dept in departments %}
+                                                    {% if dept.id == user.department %}
+                                                        {{ dept.name }}
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </td>
+                                        </tr>
+                                        {% endif %}
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Topics Section -->
+                <div id="section-topics" style="display:none;">
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span><i class="bi bi-book"></i> Темаларды башкаруу</span>
+                            <button class="btn btn-light btn-sm" onclick="showAddTopic()">
+                                <i class="bi bi-plus-circle"></i> Жаңы тема
+                            </button>
+                        </div>
+                        <div class="card-body">
+                            <div id="add-topic-form" style="display:none;" class="mb-3 p-3 border rounded">
+                                <h6>Жаңы тема кошуу</h6>
+                                <div class="row g-2">
+                                    <div class="col-md-2">
+                                        <select id="topic-dept" class="form-control">
+                                            <option value="">Кафедра</option>
+                                            {% for dept in departments %}
+                                            <option value="{{ dept.id }}">{{ dept.name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <input type="text" id="topic-name" class="form-control" placeholder="Теманын аты">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <input type="date" id="topic-start" class="form-control">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <input type="date" id="topic-end" class="form-control">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <button class="btn btn-primary" onclick="addTopic()">Кошуу</button>
+                                        <button class="btn btn-secondary" onclick="document.getElementById('add-topic-form').style.display='none'">Жабуу</button>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Тема</th>
+                                            <th>Кафедра</th>
+                                            <th>Башталышы</th>
+                                            <th>Бүтүшү</th>
+                                            <th>Аракеттер</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for topic in topics %}
+                                        <tr>
+                                            <td>{{ topic.id }}</td>
+                                            <td><strong>{{ topic.name }}</strong></td>
+                                            <td>
+                                                {% for dept in departments %}
+                                                    {% if dept.id == topic.department_id %}
+                                                        {{ dept.name }}
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </td>
+                                            <td>{{ topic.start_date }}</td>
+                                            <td>{{ topic.end_date }}</td>
+                                            <td>
+                                                <button class="btn btn-danger btn-sm" onclick="deleteTopic({{ topic.id }})">
+                                                    <i class="bi bi-trash"></i> Өчүрүү
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Attendance Section -->
+                <div id="section-attendance" style="display:none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <span><i class="bi bi-camera"></i> Бардык катышуулар</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Тема</th>
+                                            <th>Кафедра</th>
+                                            <th>Дата</th>
+                                            <th>Убакыт</th>
+                                            <th>Окутуучу</th>
+                                            <th>Сүрөт</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for record in attendance|reverse %}
+                                        <tr>
+                                            <td>{{ record.id }}</td>
+                                            <td>{{ record.topic_name }}</td>
+                                            <td>
+                                                {% for dept in departments %}
+                                                    {% if dept.id == record.department_id %}
+                                                        {{ dept.name }}
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </td>
+                                            <td>{{ record.date }}</td>
+                                            <td>{{ record.time }}</td>
+                                            <td>{{ record.teacher }}</td>
+                                            <td>
+                                                <img src="{{ record.photo_path }}" class="photo-preview" onclick="window.open('{{ record.photo_path }}', '_blank')">
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        function showSection(section) {
+            // Бардык секцияларды жашыруу
+            document.querySelectorAll('[id^="section-"]').forEach(el => {
+                el.style.display = 'none';
+            });
+            
+            // Тандалган секцияны көрсөтүү
+            document.getElementById('section-' + section).style.display = 'block';
+            
+            // Активдүү линк
+            document.querySelectorAll('.sidebar a').forEach(el => {
+                el.classList.remove('active');
+            });
+            event.target.classList.add('active');
+        }
+        
+        function showAddDepartment() {
+            document.getElementById('add-department-form').style.display = 'block';
+            document.getElementById('dept-name').focus();
+        }
+        
+        function addDepartment() {
+            const name = document.getElementById('dept-name').value;
+            if (!name) {
+                alert('Кафедранын атын жазыңыз!');
+                return;
+            }
+            
+            fetch('/admin/add_department', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: 'name=' + encodeURIComponent(name)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert(data.error || 'Ката кетти!');
+                }
+            });
+        }
+        
+        function deleteDepartment(id) {
+            if (!confirm('Бул кафедраны өчүрүүнү каалайсызбы?')) return;
+            
+            fetch('/admin/delete_department/' + id, {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert(data.error || 'Ката кетти!');
+                }
+            });
+        }
+        
+        function showAddTeacher() {
+            document.getElementById('add-teacher-form').style.display = 'block';
+        }
+        
+        function addTeacher() {
+            const username = document.getElementById('teacher-username').value;
+            const password = document.getElementById('teacher-password').value;
+            const dept_id = document.getElementById('teacher-dept').value;
+            
+            if (!username || !password || !dept_id) {
+                alert('Бардык талааларды толтуруңуз!');
+                return;
+            }
+            
+            fetch('/admin/add_teacher', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: 'username=' + encodeURIComponent(username) + 
+                      '&password=' + encodeURIComponent(password) + 
+                      '&department_id=' + encodeURIComponent(dept_id)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert(data.error || 'Ката кетти!');
+                }
+            });
+        }
+        
+        function showAddTopic() {
+            document.getElementById('add-topic-form').style.display = 'block';
+        }
+        
+        function addTopic() {
+            const dept_id = document.getElementById('topic-dept').value;
+            const name = document.getElementById('topic-name').value;
+            const start = document.getElementById('topic-start').value;
+            const end = document.getElementById('topic-end').value;
+            
+            if (!dept_id || !name || !start || !end) {
+                alert('Бардык талааларды толтуруңуз!');
+                return;
+            }
+            
+            fetch('/admin/add_topic', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: 'department_id=' + encodeURIComponent(dept_id) + 
+                      '&name=' + encodeURIComponent(name) + 
+                      '&start_date=' + encodeURIComponent(start) + 
+                      '&end_date=' + encodeURIComponent(end)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert(data.error || 'Ката кетти!');
+                }
+            });
+        }
+        
+        function deleteTopic(id) {
+            if (!confirm('Бул теманы өчүрүүнү каалайсызбы?')) return;
+            
+            fetch('/admin/delete_topic/' + id, {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert(data.error || 'Ката кетти!');
+                }
+            });
+        }
+    </script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
